@@ -19,6 +19,7 @@
 
 # remotion (rebuilt by the "prebuild" script)
 /.remotion-bundle/
+/.remotion-runtime/
 
 # production
 /build
@@ -46,3 +47,6 @@ next-env.d.ts
 
 # unrelated files pulled aside for review (not part of this project)
 /_unrelated_files_review/
+
+.vercel
+.env*

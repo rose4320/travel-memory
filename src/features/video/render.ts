@@ -12,6 +12,31 @@ import type { ExportFormat, RouteGeoJson, TransportMode } from "@/features/trips
 
 const BUNDLE_DIR = path.join(process.cwd(), ".remotion-bundle");
 
+// scripts/bundle-remotion.mjs copies the build-time-resolved native
+// compositor binary here (out of node_modules, which Vercel's
+// outputFileTracingIncludes doesn't reliably ship) and chmods it (fs.cp()
+// doesn't preserve the source's executable bit).
+const BINARIES_DIRECTORY = path.join(process.cwd(), ".remotion-runtime", "compositor");
+
+/**
+ * Resolves the headless browser Remotion should launch. Locally (Windows/Mac
+ * dev), `undefined` lets Remotion fall back to its own auto-downloaded/cached
+ * Chrome Headless Shell, same as always. On Vercel (Linux), that same shell
+ * fails to launch — the Functions runtime is missing shared libraries (e.g.
+ * libnspr4.so) a normal Linux desktop/server would have, the well-known
+ * Chromium-on-Lambda problem — so @sparticuz/chromium is used instead: a
+ * Chromium build bundled with everything that environment lacks, which
+ * self-extracts to /tmp on first use — from a `bin/` directory copied to
+ * .remotion-runtime/chromium-bin at build time (same node_modules-tracing
+ * problem as the compositor binary), passed explicitly rather than relying
+ * on the package's own default lookup relative to its node_modules location.
+ */
+async function resolveBrowserExecutable(): Promise<string | undefined> {
+  if (process.platform !== "linux") return undefined;
+  const chromium = (await import("@sparticuz/chromium")).default;
+  return chromium.executablePath(path.join(process.cwd(), ".remotion-runtime", "chromium-bin"));
+}
+
 type StopDoc = {
   id: string;
   title: string;
@@ -121,10 +146,14 @@ export async function renderTripVideo(
     fps,
   };
 
+  const browserExecutable = await resolveBrowserExecutable();
+
   const composition = await selectComposition({
     serveUrl: BUNDLE_DIR,
     id: "TripVideo",
     inputProps,
+    browserExecutable,
+    binariesDirectory: BINARIES_DIRECTORY,
   });
 
   const codec = format === "gif" ? "gif" : "h264";
@@ -134,6 +163,8 @@ export async function renderTripVideo(
     codec,
     outputLocation: null,
     licenseKey: null,
+    browserExecutable,
+    binariesDirectory: BINARIES_DIRECTORY,
   });
 
   if (!result.buffer) {

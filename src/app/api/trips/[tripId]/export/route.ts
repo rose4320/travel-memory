@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getFirebaseAdmin } from "@/lib/firebase/admin";
+import { verifyFirebaseIdToken } from "@/lib/firebase/verify-id-token";
 import { renderTripVideo } from "@/features/video/render";
 import { exportInputSchema } from "@/features/trips/types";
 
@@ -21,10 +22,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
     return NextResponse.json({ error: "invalid_request" }, { status: 400 });
   }
 
-  const { auth, db } = getFirebaseAdmin();
+  const { db } = getFirebaseAdmin();
   let uid: string;
   try {
-    uid = (await auth.verifyIdToken(idToken)).uid;
+    uid = (await verifyFirebaseIdToken(idToken, process.env.FIREBASE_ADMIN_PROJECT_ID ?? "")).uid;
   } catch {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }

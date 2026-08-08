@@ -1,5 +1,4 @@
 import { cert, getApps, initializeApp } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { z } from "zod";
@@ -26,7 +25,6 @@ export function getFirebaseAdmin() {
 
   return {
     app,
-    auth: getAuth(app),
     db: getFirestore(app),
     storage: getStorage(app),
   };
