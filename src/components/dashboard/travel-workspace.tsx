@@ -84,6 +84,7 @@ export function TravelWorkspace({ tripId }: TravelWorkspaceProps) {
 
   const [selectedStopId, setSelectedStopId] = useState<string | null>(null);
   const [selectedSegmentId, setSelectedSegmentId] = useState<string | null>(null);
+  const [pendingTransportMode, setPendingTransportMode] = useState<TransportMode | null>(null);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isUpdatingTransport, setIsUpdatingTransport] = useState(false);
   const [iconCountDraft, setIconCountDraft] = useState<number | null>(null);
@@ -240,6 +241,10 @@ export function TravelWorkspace({ tripId }: TravelWorkspaceProps) {
     const toStop = stops.find((stop) => stop.id === activeSegment.toStopId);
     if (!fromStop || !toStop) return;
 
+    // Route resolution for non-plane modes calls an external Directions API
+    // before the Firestore write lands, so show the pick immediately rather
+    // than leaving the grid looking unresponsive for that round-trip.
+    setPendingTransportMode(mode);
     setIsUpdatingTransport(true);
     try {
       await upsertSegment(tripId, activeSegment.id, {
@@ -253,6 +258,7 @@ export function TravelWorkspace({ tripId }: TravelWorkspaceProps) {
       });
     } finally {
       setIsUpdatingTransport(false);
+      setPendingTransportMode(null);
     }
   }
 
@@ -358,12 +364,7 @@ export function TravelWorkspace({ tripId }: TravelWorkspaceProps) {
 
       <section className="grid flex-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="relative min-h-[520px] overflow-hidden rounded-[32px] border border-white/80 bg-[#dcecf0] shadow-[0_30px_90px_rgba(41,74,84,0.12)]">
-          <TripMap
-            stops={stops}
-            segments={segments}
-            icons={icons}
-            activeSegmentId={isPlaying ? activeSegment?.id ?? null : null}
-          />
+          <TripMap stops={stops} segments={segments} icons={icons} isPlaying={isPlaying} />
 
           <form
             onSubmit={handleAddStop}
@@ -399,7 +400,10 @@ export function TravelWorkspace({ tripId }: TravelWorkspaceProps) {
                   <button
                     key={segment.id}
                     type="button"
-                    onClick={() => setSelectedSegmentId(segment.id)}
+                    onClick={() => {
+                      setSelectedSegmentId(segment.id);
+                      setPendingTransportMode(null);
+                    }}
                     title={`${fromStop.title} → ${toStop.title}`}
                     className={`secondary-button !min-h-0 !px-3 !py-1 text-xs ${
                       segment.id === activeSegment?.id ? "!border-[#ff9d86] !text-[#ff6343]" : ""
@@ -416,18 +420,23 @@ export function TravelWorkspace({ tripId }: TravelWorkspaceProps) {
               </p>
             ) : (
               <div className="mt-4 grid grid-cols-4 gap-2">
-                {transportOptions.map(({ id, label, Icon }) => (
-                  <button
-                    key={id}
-                    aria-label={label}
-                    aria-pressed={activeSegment?.transportMode === id}
-                    onClick={() => handleSelectTransport(id)}
-                    disabled={!activeSegment || !iconByMode.has(id) || isUpdatingTransport}
-                    className={`icon-option ${activeSegment?.transportMode === id ? "icon-option-active" : ""}`}
-                  >
-                    <Icon className="size-5" />
-                  </button>
-                ))}
+                {transportOptions.map(({ id, label, Icon }) => {
+                  const isActive = (pendingTransportMode ?? activeSegment?.transportMode) === id;
+                  return (
+                    <button
+                      key={id}
+                      aria-label={label}
+                      aria-pressed={isActive}
+                      onClick={() => handleSelectTransport(id)}
+                      disabled={!activeSegment || !iconByMode.has(id) || isUpdatingTransport}
+                      className={`icon-option ${isActive ? "icon-option-active" : ""} ${
+                        isUpdatingTransport && pendingTransportMode === id ? "animate-pulse" : ""
+                      }`}
+                    >
+                      <Icon className="size-5" />
+                    </button>
+                  );
+                })}
               </div>
             )}
             {!activeSegment && (

@@ -25,12 +25,12 @@ export type TripMapProps = {
   stops: TripStop[];
   segments: TripSegment[];
   icons: TravelIcon[];
-  activeSegmentId: string | null;
+  isPlaying: boolean;
 };
 
 const ANIMATION_DURATION_MS = 4000;
 
-export function TripMap({ stops, segments, icons, activeSegmentId }: TripMapProps) {
+export function TripMap({ stops, segments, icons, isPlaying }: TripMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const markersRef = useRef<mapboxgl.Marker[]>([]);
@@ -155,14 +155,29 @@ export function TripMap({ stops, segments, icons, activeSegmentId }: TripMapProp
       animationFrameRef.current = null;
     }
 
-    const activeSegment = segments.find((segment) => segment.id === activeSegmentId);
-    const icon = icons.find((candidate) => candidate.id === activeSegment?.iconId);
-    if (!map || !activeSegment?.routeGeoJson || !icon) return;
+    if (!map || !isPlaying) return;
+
+    // Ordered, animatable legs (stop-visit order), skipping any leg missing a
+    // resolved route or icon — mirrors orderedSegments in travel-workspace.tsx
+    // so the preview plays the whole trip start to finish, not just whichever
+    // segment happens to be selected for editing.
+    const playlist: Array<{ coordinates: Array<[number, number]>; icon: TravelIcon }> = [];
+    for (let i = 0; i < stops.length - 1; i += 1) {
+      const fromStop = stops[i];
+      const toStop = stops[i + 1];
+      const segment = segments.find(
+        (candidate) => candidate.fromStopId === fromStop.id && candidate.toStopId === toStop.id,
+      );
+      const icon = icons.find((candidate) => candidate.id === segment?.iconId);
+      if (segment?.routeGeoJson && icon) {
+        playlist.push({ coordinates: segment.routeGeoJson.coordinates, icon });
+      }
+    }
+    if (playlist.length === 0) return;
 
     const el = document.createElement("div");
     el.className = "trip-map-moving-icon";
     const img = document.createElement("img");
-    img.alt = icon.name;
     img.width = 26;
     img.height = 26;
     el.appendChild(img);
@@ -172,17 +187,24 @@ export function TripMap({ stops, segments, icons, activeSegmentId }: TripMapProp
       .addTo(map);
     movingMarkerRef.current = marker;
 
-    const coordinates = activeSegment.routeGeoJson.coordinates;
-    const startedAt = performance.now();
     const STEP_PHASE_MS = 400;
+    let legIndex = 0;
+    let legStartedAt = performance.now();
 
     const tick = (now: number) => {
-      const elapsed = now - startedAt;
-      const t = (elapsed % ANIMATION_DURATION_MS) / ANIMATION_DURATION_MS;
-      const { position, bearingDeg } = interpolateAlongRoute(coordinates, t);
+      let elapsed = now - legStartedAt;
+      if (elapsed >= ANIMATION_DURATION_MS) {
+        legIndex = (legIndex + 1) % playlist.length;
+        legStartedAt = now;
+        elapsed = 0;
+      }
+      const leg = playlist[legIndex];
+      const t = elapsed / ANIMATION_DURATION_MS;
+      const { position, bearingDeg } = interpolateAlongRoute(leg.coordinates, t);
       marker.setLngLat([position.longitude, position.latitude]);
       const alternatePhase = Math.floor(elapsed / STEP_PHASE_MS) % 2 === 1;
-      applyIconOrientation(img, icon, bearingDeg, alternatePhase);
+      img.alt = leg.icon.name;
+      applyIconOrientation(img, leg.icon, bearingDeg, alternatePhase);
       animationFrameRef.current = requestAnimationFrame(tick);
     };
     animationFrameRef.current = requestAnimationFrame(tick);
@@ -192,7 +214,7 @@ export function TripMap({ stops, segments, icons, activeSegmentId }: TripMapProp
         cancelAnimationFrame(animationFrameRef.current);
       }
     };
-  }, [segments, icons, activeSegmentId]);
+  }, [stops, segments, icons, isPlaying]);
 
   return <div ref={containerRef} className="h-full w-full" />;
 }

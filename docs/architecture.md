@@ -46,6 +46,18 @@ segment's icon stamped evenly along its route on the map
 (`evenlySpacedPointsAlongRoute` in `geo.ts`), independent of the single
 animated icon shown for the active segment.
 
+## Live map preview playback
+
+`TripMap` (`src/features/map/trip-map.tsx`) takes an `isPlaying` boolean, not a
+single segment id. While playing, it builds its own ordered leg list from
+`stops`/`segments` (mirroring `orderedSegments` in `travel-workspace.tsx`) and
+animates through every leg in stop-visit order, each for
+`ANIMATION_DURATION_MS`, advancing to the next leg and wrapping back to the
+first once the last completes — a full start-to-finish trip preview, not a
+loop on whichever segment happens to be selected in the icon-editing tabs
+(that selection is independent, for `handleSelectTransport`/`iconByMode`
+only).
+
 ## Icon orientation
 
 `src/features/icons/orientation.ts` decides how an icon is rotated/flipped as
