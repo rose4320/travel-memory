@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { useAnonymousAuth } from "@/lib/firebase/use-anonymous-auth";
+import { useAuth } from "@/lib/firebase/use-auth";
 import { listActiveIcons, uploadCustomIcon } from "@/features/icons/api";
 import { orientationBehaviorForMode } from "@/features/icons/orientation";
 import type { TravelIcon } from "@/features/icons/catalog";
@@ -71,7 +71,8 @@ export type TravelWorkspaceProps = {
 };
 
 export function TravelWorkspace({ tripId }: TravelWorkspaceProps) {
-  const { uid } = useAnonymousAuth();
+  const { user } = useAuth();
+  const uid = user?.uid ?? null;
 
   const [trip, setTrip] = useState<Trip | null>(null);
   const [stops, setStops] = useState<TripStop[]>([]);

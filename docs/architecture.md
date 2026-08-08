@@ -3,7 +3,9 @@
 ## Runtime boundaries
 
 1. The Next.js client edits trips, stops, segments, icon choices, and media metadata.
-2. Firebase Auth identifies the owner. Firestore stores trip documents and ordered subcollections.
+2. Firebase Auth (Google Sign-In, `src/lib/firebase/use-auth.ts`) identifies the owner —
+   signing in is required before a trip can be created, listed, or edited. Firestore
+   stores trip documents and ordered subcollections.
 3. Firebase Storage stores uploaded photos, source videos, icon assets, and rendered MP4 files.
 4. Mapbox resolves places and draws routes. A segment keeps route geometry and an `iconId`.
 5. MP4/GIF export creates an `exports` job document and renders synchronously
