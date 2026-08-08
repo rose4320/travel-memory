@@ -15,8 +15,13 @@ service firebase.storage {
     }
 
     match /users/{userId}/trips/{tripId}/media/{fileName} {
-      allow read, write: if signedIn() && request.auth.uid == userId &&
-        (request.resource == null || isAllowedMedia());
+      // Split read/write rather than `allow read, write: if ... (request.resource == null || isAllowedMedia())`:
+      // `request.resource` doesn't exist on a read, so referencing it inside
+      // isAllowedMedia() there errors the rule out to a deny — uploads
+      // succeeded but the immediate getDownloadURL() always came back
+      // storage/unauthorized.
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow write: if signedIn() && request.auth.uid == userId && isAllowedMedia();
     }
 
     match /users/{userId}/trips/{tripId}/exports/{fileName} {
@@ -35,8 +40,8 @@ service firebase.storage {
     }
 
     match /users/{userId}/icons/{fileName} {
-      allow read, write: if signedIn() && request.auth.uid == userId &&
-        (request.resource == null || isAllowedIconImage());
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow write: if signedIn() && request.auth.uid == userId && isAllowedIconImage();
     }
   }
 }
