@@ -1,0 +1,41 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function ownsTrip(tripId) {
+      return signedIn() &&
+        get(/databases/$(database)/documents/trips/$(tripId)).data.ownerId == request.auth.uid;
+    }
+    function canReadTrip(tripId) {
+      return get(/databases/$(database)/documents/trips/$(tripId)).data.visibility == 'public' ||
+        ownsTrip(tripId);
+    }
+
+    match /trips/{tripId} {
+      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid;
+      allow read: if resource.data.visibility == 'public' ||
+        (signedIn() && resource.data.ownerId == request.auth.uid);
+      allow update: if signedIn() && resource.data.ownerId == request.auth.uid &&
+        request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+
+      match /{collectionName}/{documentId} {
+        allow read: if canReadTrip(tripId) &&
+          collectionName in ['stops', 'segments', 'media'];
+        allow read: if ownsTrip(tripId) && collectionName == 'exports';
+        allow write: if ownsTrip(tripId) &&
+          collectionName in ['stops', 'segments', 'media', 'exports'];
+      }
+    }
+
+    match /icons/{iconId} {
+      allow read: if resource.data.status == 'active' &&
+        (resource.data.builtIn == true ||
+          (signedIn() && resource.data.ownerId == request.auth.uid));
+      allow create: if signedIn() &&
+        request.resource.data.ownerId == request.auth.uid &&
+        request.resource.data.builtIn == false;
+      allow update, delete: if false;
+    }
+  }
+}

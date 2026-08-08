@@ -1,0 +1,42 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function isAllowedMedia() {
+      return request.resource.size < 250 * 1024 * 1024 &&
+        request.resource.contentType in [
+          'image/jpeg',
+          'image/png',
+          'image/webp',
+          'video/mp4',
+          'video/quicktime',
+          'video/webm'
+        ];
+    }
+
+    match /users/{userId}/trips/{tripId}/media/{fileName} {
+      allow read, write: if signedIn() && request.auth.uid == userId &&
+        (request.resource == null || isAllowedMedia());
+    }
+
+    match /users/{userId}/trips/{tripId}/exports/{fileName} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow write: if false;
+    }
+
+    function isAllowedIconImage() {
+      return request.resource.size < 2 * 1024 * 1024 &&
+        request.resource.contentType in [
+          'image/svg+xml',
+          'image/png',
+          'image/jpeg',
+          'image/webp'
+        ];
+    }
+
+    match /users/{userId}/icons/{fileName} {
+      allow read, write: if signedIn() && request.auth.uid == userId &&
+        (request.resource == null || isAllowedIconImage());
+    }
+  }
+}
