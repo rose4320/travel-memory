@@ -22,6 +22,13 @@ Travel Memory records a trip on a world map, animates a selected transport icon 
 - `docs`: architecture and project decisions.
 - `.codex/agents`: project-scoped specialist agents.
 
+## Ownership and sharing (mandatory)
+
+- Trips are single-owner records. Do not implement collaborative editing, editor invitations, shared write access, or ownership transfer.
+- Only the authenticated trip owner may create, update, or delete their trip and its stops, segments, media, and exports. Public visibility grants read access only to public-facing data, never write access.
+- New trips must default to private. Enforce ownership on the backend, not only in the UI.
+- Any future Supabase migration must preserve these boundaries with RLS and private Storage buckets; do not expose service-role credentials to clients.
+
 ## Working agreements
 
 - Keep server-only credentials out of client modules and committed files.

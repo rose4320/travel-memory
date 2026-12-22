@@ -21,7 +21,8 @@ service firebase.storage {
       // succeeded but the immediate getDownloadURL() always came back
       // storage/unauthorized.
       allow read: if signedIn() && request.auth.uid == userId;
-      allow write: if signedIn() && request.auth.uid == userId && isAllowedMedia();
+      allow create, update: if signedIn() && request.auth.uid == userId && isAllowedMedia();
+      allow delete: if signedIn() && request.auth.uid == userId;
     }
 
     match /users/{userId}/trips/{tripId}/exports/{fileName} {
